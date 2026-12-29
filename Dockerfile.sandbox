@@ -8,6 +8,68 @@
 #   docker build -f Dockerfile.sandbox -t ruoji6/artex-sandbox:latest .
 FROM node:22-bookworm-slim AS node-stage
 
+# ProjectDiscovery 工具（nuclei-scan / bbot-recon 等移植 skill 依赖）：
+# 版本与 sha256 钉死，沿用 BaaRai/ARTEX 的 pin（AGPL-3.0 同源移植），
+# 构建时校验和不符直接失败，不信任下载通道本身。
+FROM debian:bookworm-slim AS pd-tools
+ARG TARGETARCH
+ARG NUCLEI_VERSION=v3.11.1
+ARG NUCLEI_SHA256_AMD64=ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6
+ARG NUCLEI_SHA256_ARM64=8044e3d9768ba0a744b2872c1a87e813006f013da97ca9f50f7661a4203bec07
+ARG HTTPX_VERSION=v1.12.0
+ARG HTTPX_SHA256_AMD64=9d8439e8b6c9aa7d1e2314817a392e00d5178da3af5652f7475f88868f418f76
+ARG HTTPX_SHA256_ARM64=fd7b123c1dfbc3d69f19f524e4eebcd6ec06b9a6cbd56813c76f11645197331e
+ARG SUBFINDER_VERSION=v2.17.0
+ARG SUBFINDER_SHA256_AMD64=a39c3e5c7a26ef3c430915c4d6cbf7716a00f26769a75e9405aba796142eba37
+ARG SUBFINDER_SHA256_ARM64=24913d49dddc1d3a5e99a4a7580da5be980959b9415b96f52c4f7f4124392190
+ARG KATANA_VERSION=v1.8.0
+ARG KATANA_SHA256_AMD64=cb027ae99d0757061b70c07a15c7a80f62c5a535ab52c4a329f80c4b0a7309d2
+ARG KATANA_SHA256_ARM64=80e269210727a855511ffac8dfb01297b2344742acec71a35e8ba4a67a90f0f2
+ARG NUCLEI_TEMPLATES_VERSION=v10.5.1
+ARG NUCLEI_TEMPLATES_COMMIT=79fb682760ab3d5b0e22afbb44709353cbebf023
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl git unzip \
+    && rm -rf /var/lib/apt/lists/*
+RUN set -eux; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) PD_ARCH=amd64; \
+             NUCLEI_SUM="$NUCLEI_SHA256_AMD64"; HTTPX_SUM="$HTTPX_SHA256_AMD64"; \
+             SUBFINDER_SUM="$SUBFINDER_SHA256_AMD64"; KATANA_SUM="$KATANA_SHA256_AMD64" ;; \
+      arm64) PD_ARCH=arm64; \
+             NUCLEI_SUM="$NUCLEI_SHA256_ARM64"; HTTPX_SUM="$HTTPX_SHA256_ARM64"; \
+             SUBFINDER_SUM="$SUBFINDER_SHA256_ARM64"; KATANA_SUM="$KATANA_SHA256_ARM64" ;; \
+      *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    mkdir -p /out; \
+    fetch() { base="$1"; asset="$2"; want="$3"; name="$4"; \
+      rm -rf /tmp/t; mkdir -p /tmp/t/x; \
+      curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "$base/$asset" -o "/tmp/t/$asset"; \
+      got="$(sha256sum "/tmp/t/$asset" | cut -d' ' -f1)"; \
+      if [ "$want" != "$got" ]; then echo "checksum mismatch for $asset: want $want got $got" >&2; exit 1; fi; \
+      unzip -q "/tmp/t/$asset" -d /tmp/t/x; \
+      find /tmp/t/x -type f -name "$name" -exec install -m 0755 {} /out/ \; ; \
+      [ -x "/out/$name" ] || { echo "$name not found in $asset" >&2; exit 1; }; \
+      rm -rf /tmp/t; }; \
+    gh="https://github.com"; \
+    fetch "$gh/projectdiscovery/nuclei/releases/download/$NUCLEI_VERSION" \
+      "nuclei_${NUCLEI_VERSION#v}_linux_${PD_ARCH}.zip" "$NUCLEI_SUM" nuclei; \
+    fetch "$gh/projectdiscovery/httpx/releases/download/$HTTPX_VERSION" \
+      "httpx_${HTTPX_VERSION#v}_linux_${PD_ARCH}.zip" "$HTTPX_SUM" httpx; \
+    fetch "$gh/projectdiscovery/subfinder/releases/download/$SUBFINDER_VERSION" \
+      "subfinder_${SUBFINDER_VERSION#v}_linux_${PD_ARCH}.zip" "$SUBFINDER_SUM" subfinder; \
+    fetch "$gh/projectdiscovery/katana/releases/download/$KATANA_VERSION" \
+      "katana_${KATANA_VERSION#v}_linux_${PD_ARCH}.zip" "$KATANA_SUM" katana
+# nuclei 模板烤进固定路径，避免首次运行联网 clone（出口白名单下必失败）。
+RUN set -eux; \
+    git clone --quiet --depth 1 --branch "$NUCLEI_TEMPLATES_VERSION" \
+      https://github.com/projectdiscovery/nuclei-templates /opt/nuclei-templates; \
+    commit="$(git -C /opt/nuclei-templates rev-parse HEAD)"; \
+    if [ "$commit" != "$NUCLEI_TEMPLATES_COMMIT" ]; then echo "nuclei-templates commit mismatch: want $NUCLEI_TEMPLATES_COMMIT got $commit" >&2; exit 1; fi; \
+    rm -rf /opt/nuclei-templates/.git; \
+    count="$(find /opt/nuclei-templates -name '*.yaml' | wc -l)"; \
+    echo "baked nuclei templates: $count"; \
+    test "$count" -gt 10000
+
 FROM python:3.12-slim-bookworm
 
 ENV TZ=Asia/Shanghai \
@@ -64,6 +126,12 @@ RUN mkdir -p /ms-playwright /workspace /etc/artex /usr/local/share/ca-certificat
     && rm -rf /root/.npm /tmp/*
 # 常用渗透/脚本 Python 依赖
 RUN pip install --no-cache-dir requests httpx beautifulsoup4 pyyaml
+
+# ProjectDiscovery 二进制与 nuclei 模板（见 pd-tools stage）。
+COPY --from=pd-tools /out/nuclei /out/httpx /out/subfinder /out/katana /usr/local/bin/
+COPY --from=pd-tools /opt/nuclei-templates /opt/nuclei-templates
+ENV NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates
+RUN nuclei -version && httpx -version && subfinder -version && katana -version
 
 # 可选系统 CA 刷新辅助脚本（默认运行模式下由主服务直接只读挂载合并后的
 # /etc/ssl/certs/ca-certificates.crt，无需容器内 root 权限；若以 root 调试

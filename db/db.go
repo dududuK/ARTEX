@@ -358,6 +358,25 @@ ON CONFLICT DO NOTHING`, r.kind, r.pattern, r.note); err != nil {
 // that MCP is enabled/configured.
 var builtinSkillVisibility = map[string][]string{
 	"api-recon": {"auto", "pentest", "worker"},
+	// Skills transplanted from BaaRai/ARTEX (AGPL-3.0), visibility mirroring
+	// that build: pentest/worker execute the work; finding-evidence also
+	// reaches planner (judges goal coverage) and mainagent (reports to the
+	// operator). electron-fuses/homoglyph ship visible here (they are
+	// self-contained script skills) where BaaRai leaves them opt-in.
+	"greybox-source":          {"pentest", "worker"},
+	"ai-app-security":         {"pentest", "worker"},
+	"api-security":            {"pentest", "worker"},
+	"bbot-recon":              {"pentest", "worker"},
+	"codeaudit":               {"pentest", "worker"},
+	"finding-evidence":        {"pentest", "worker", "planner", "mainagent"},
+	"ad-network-audit":        {"pentest", "worker"},
+	"binary-security-review":  {"pentest", "worker"},
+	"cloud-k8s-audit":         {"pentest", "worker"},
+	"nuclei-scan":             {"pentest", "worker"},
+	"patch-diff":              {"pentest", "worker"},
+	"third-party-code-review": {"pentest", "worker"},
+	"electron-fuses":          {"pentest", "worker"},
+	"homoglyph":               {"pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
