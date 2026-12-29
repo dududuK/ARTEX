@@ -198,7 +198,7 @@ func newSandboxStdioMCPClient(ctx context.Context, mgr *sandbox.Manager, target 
 	}
 	sandboxProxyURL := ""
 	if mgr != nil {
-		sandboxProxyURL = stripURLCredentials(mgr.Config().ProxyURL)
+		sandboxProxyURL = stripURLCredentials(mgr.EffectiveProxyURL())
 	}
 	adaptedArgs := adaptSandboxMCPArgs(args, sandboxProxyURL)
 	envSlice := buildSandboxMCPEnv(mgr, env)

@@ -156,16 +156,61 @@ func (m *Manager) ApplyOverrides(o RuntimeOverrides) {
 	}
 }
 
-// SetProxyConfig updates the proxy URL and CA cert path exposed to sandbox containers.
+// Proxy URL semantics (ARTEX_SANDBOX_PROXY_URL, upstream issue #319):
+//
+//	"" / "none" / "off"  explicit proxy disabled: no auto-detection, no
+//	                     HTTP(S)_PROXY injection into sandbox processes.
+//	"auto"               detect the recording-proxy address reachable from
+//	                     the sandbox network (bridge gateway first, see
+//	                     recordNetworkCIDRs); unresolved "auto" injects
+//	                     nothing.
+//	anything else        explicit proxy URL, injected as written.
+//
+// Independently, TransparentGateway=true suppresses proxy-variable
+// injection entirely: the gateway already intercepts sandbox traffic via
+// iptables REDIRECT + MITM, so an explicit proxy is a redundant second hop
+// (and, pointing at the artex container IP, unreachable when the sandbox
+// bridge runs with enable_icc=false). CA trust variables are still injected.
+func proxyURLDisabled(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "none", "off":
+		return true
+	}
+	return false
+}
+
+func proxyURLAuto(raw string) bool {
+	return strings.EqualFold(strings.TrimSpace(raw), "auto")
+}
+
+// EffectiveProxyURL returns the explicit proxy URL sandbox processes should
+// be told about, or "" when no proxy variables must be injected: transparent
+// gateway mode, disabled (empty/none/off), or "auto" not yet resolved to a
+// concrete address. Callers must use this instead of Config().ProxyURL so
+// the semantics above cannot leak (e.g. a literal "none" or an unreachable
+// container IP reaching Bash env or Chromium --proxy-server).
+func (m *Manager) EffectiveProxyURL() string {
+	if m == nil {
+		return ""
+	}
+	cfg := m.Config()
+	if cfg.TransparentGateway || proxyURLDisabled(cfg.ProxyURL) || proxyURLAuto(cfg.ProxyURL) {
+		return ""
+	}
+	return strings.TrimSpace(cfg.ProxyURL)
+}
+
+// SetProxyConfig updates the proxy URL and CA cert path exposed to sandbox
+// containers. The URL is stored as given (trimmed): "", "none" and "off"
+// disable the explicit proxy, "auto" re-arms auto-detection. Even a real
+// URL stays suppressed while TransparentGateway is on (EffectiveProxyURL).
 func (m *Manager) SetProxyConfig(proxyURL, caCertPath string) {
 	if m == nil {
 		return
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if strings.TrimSpace(proxyURL) != "" {
-		m.cfg.ProxyURL = strings.TrimSpace(proxyURL)
-	}
+	m.cfg.ProxyURL = strings.TrimSpace(proxyURL)
 	if strings.TrimSpace(caCertPath) != "" {
 		m.cfg.CACertPath = strings.TrimSpace(caCertPath)
 	}
@@ -208,34 +253,39 @@ func (m *Manager) ContainerIPSnapshot() map[string]ContainerIdentity {
 }
 
 // ProxyEnv returns HTTP(S)_PROXY + CA cert environment variables for processes
-// running inside a sandbox container. Empty when capture/proxy is disabled.
+// running inside a sandbox container. Proxy variables are present only when
+// an explicit proxy is effective (see EffectiveProxyURL); CA trust variables
+// are returned whenever the MITM CA is available, including transparent
+// gateway mode where the gateway intercepts traffic without a proxy env.
 func (m *Manager) ProxyEnv(proxyActive bool) []string {
 	if m == nil || !proxyActive {
 		return nil
 	}
-	return m.ProxyEnvWithURL(m.Config().ProxyURL)
+	return m.ProxyEnvWithURL(m.EffectiveProxyURL())
 }
 
 // ProxyEnvWithURL returns HTTP(S)_PROXY + CA cert environment variables for
 // processes inside a sandbox container using an explicit proxy URL (e.g. a
 // Proxy-Authorization tagged recording proxy URL for per-intent attribution).
+// In transparent gateway mode, or when proxyURL is empty/none/off/auto, only
+// the CA trust variables are returned (upstream issue #319).
 func (m *Manager) ProxyEnvWithURL(proxyURL string) []string {
 	if m == nil {
 		return nil
 	}
-	proxyURL = strings.TrimSpace(proxyURL)
-	if proxyURL == "" {
-		return nil
-	}
 	cfg := m.Config()
-	env := []string{
-		"HTTP_PROXY=" + proxyURL,
-		"HTTPS_PROXY=" + proxyURL,
-		"http_proxy=" + proxyURL,
-		"https_proxy=" + proxyURL,
-		"ALL_PROXY=" + proxyURL,
-		"all_proxy=" + proxyURL,
-		"NODE_USE_ENV_PROXY=1",
+	proxyURL = strings.TrimSpace(proxyURL)
+	var env []string
+	if !cfg.TransparentGateway && !proxyURLDisabled(proxyURL) && !proxyURLAuto(proxyURL) {
+		env = []string{
+			"HTTP_PROXY=" + proxyURL,
+			"HTTPS_PROXY=" + proxyURL,
+			"http_proxy=" + proxyURL,
+			"https_proxy=" + proxyURL,
+			"ALL_PROXY=" + proxyURL,
+			"all_proxy=" + proxyURL,
+			"NODE_USE_ENV_PROXY=1",
+		}
 	}
 	caBundle := ""
 	if cfg.SystemCABundlePath != "" {
@@ -581,20 +631,34 @@ func (m *Manager) recordNetworkCIDRs(netInfo *dockerNetworkInspect) {
 		m.gatewayIP = gateway
 	}
 	m.netCIDRMu.Unlock()
-	// attached directly to artex-sandbox (eliminates bridge SNAT so the proxy
-	// observes each sandbox container's real source IP). Fall back to the
-	// bridge gateway on single-network setups.
-	proxyHost := detectLocalIPInSubnets(cidrs)
-	if proxyHost == "" {
-		proxyHost = gateway
-	}
-	if proxyHost != "" {
-		m.mu.Lock()
-		if m.cfg.ProxyURL == "" || strings.EqualFold(m.cfg.ProxyURL, "auto") {
-			m.cfg.ProxyURL = "http://" + proxyHost + ":8788"
+	// "auto" resolves to the recording-proxy address reachable from inside
+	// the sandbox network. Prefer the bridge gateway (the host, where :8788
+	// is published): with enable_icc=false sandbox containers cannot dial
+	// the artex container's own bridge IP, so preferring that IP made every
+	// proxied request time out (upstream issue #319). Only when no gateway
+	// is known fall back to this process's own IP in the sandbox subnet.
+	// Disabled (""/none/off) and explicit URLs are never overwritten.
+	m.mu.Lock()
+	if proxyURLAuto(m.cfg.ProxyURL) {
+		localIP := ""
+		if gateway == "" {
+			localIP = detectLocalIPInSubnets(cidrs)
 		}
-		m.mu.Unlock()
+		if host := resolveAutoProxyHost(gateway, localIP); host != "" {
+			m.cfg.ProxyURL = "http://" + host + ":8788"
+		}
 	}
+	m.mu.Unlock()
+}
+
+// resolveAutoProxyHost picks the host for an "auto" proxy URL: bridge
+// gateway first (reachable under enable_icc=false via the published :8788
+// port), own sandbox-subnet IP only as fallback.
+func resolveAutoProxyHost(gateway, localIP string) string {
+	if gateway != "" {
+		return gateway
+	}
+	return localIP
 }
 
 func detectLocalIPInSubnets(cidrs []*net.IPNet) string {

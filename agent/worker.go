@@ -468,13 +468,17 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	tsx.SetVerifyProxy(webFetchProxy, w.proxyCACert)
 	bashEnv := proxyEnv(webFetchProxy, w.proxyCACert)
 	if sandboxActive {
-		if proxyAddr != "" && sbMgr.Config().ProxyURL != "" {
-			sysProxyAddr = sbMgr.Config().ProxyURL
+		// EffectiveProxyURL is "" in transparent gateway mode and when the
+		// explicit proxy is disabled/unresolved: Bash env then carries no
+		// proxy variables (gateway intercepts traffic itself, issue #319)
+		// and the system prompt must not advertise an explicit proxy.
+		sysProxyAddr = sbMgr.EffectiveProxyURL()
+		if proxyAddr != "" {
 			sysCACert = sandbox.ContainerCACertPath
 		}
 		sysDataDir = sandbox.ContainerWorkDir
-		if proxyAddr != "" && w.proxyCACert != "" && sbMgr.Config().ProxyURL != "" {
-			bashEnv = sbMgr.ProxyEnvWithURL(traffic.FormatProxyContextURL(sbMgr.Config().ProxyURL, srcID))
+		if proxyAddr != "" && w.proxyCACert != "" && sbMgr.EffectiveProxyURL() != "" {
+			bashEnv = sbMgr.ProxyEnvWithURL(traffic.FormatProxyContextURL(sbMgr.EffectiveProxyURL(), srcID))
 		} else {
 			bashEnv = sbMgr.ProxyEnv(proxyAddr != "")
 		}

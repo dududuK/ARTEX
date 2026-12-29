@@ -170,7 +170,10 @@ services:
       ARTEX_SANDBOX_NETWORK: ${ARTEX_SANDBOX_NETWORK:-artex-sandbox}
       ARTEX_SANDBOX_RUNTIME: ${ARTEX_SANDBOX_RUNTIME:-}
       ARTEX_SANDBOX_USER: ${ARTEX_SANDBOX_USER:-1000:1000}
-      # auto 自动探测 artex-sandbox 网桥网关地址（如 http://172.30.0.1:8788），兼容 enable_icc=false
+      # 沙箱显式代理（注入 HTTP_PROXY 等变量）：auto=自动探测网桥网关地址
+      # （如 http://172.30.0.1:8788，兼容 enable_icc=false）；空/none/off=禁用，
+      # 不探测不注入；也可填完整 URL。透明网关开启（默认）时不注入代理变量，
+      # 流量由 artex-gateway 接管，仅保留 CA 信任变量（上游 issue #319）
       ARTEX_SANDBOX_PROXY_URL: ${ARTEX_SANDBOX_PROXY_URL:-auto}
       ARTEX_HOST_DATA_DIR: ${ARTEX_HOST_DATA_DIR:?新版配置尚未补全，请再运行一次 ./update.sh --upgrade（会自动补全 .env）/ New config not initialized - run ./update.sh --upgrade again (it fills in .env automatically)}
       ARTEX_SANDBOX_MEMORY_MB: ${ARTEX_SANDBOX_MEMORY_MB:-2048}

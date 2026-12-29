@@ -173,8 +173,8 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	}
 	bashEnv := proxyEnv(webFetchProxy, m.proxyCACert)
 	if sandboxActive {
-		if proxyAddr != "" && m.proxyCACert != "" && sbMgr.Config().ProxyURL != "" {
-			bashEnv = sbMgr.ProxyEnvWithURL(traffic.FormatProxyContextURL(sbMgr.Config().ProxyURL, srcID))
+		if proxyAddr != "" && m.proxyCACert != "" && sbMgr.EffectiveProxyURL() != "" {
+			bashEnv = sbMgr.ProxyEnvWithURL(traffic.FormatProxyContextURL(sbMgr.EffectiveProxyURL(), srcID))
 		} else {
 			bashEnv = sbMgr.ProxyEnv(proxyAddr != "")
 		}

@@ -444,8 +444,8 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	}
 	bashEnv := proxyEnv(webFetchProxy, p.proxyCACert)
 	if sandboxActive {
-		if proxyAddr != "" && p.proxyCACert != "" && sbMgr.Config().ProxyURL != "" {
-			bashEnv = sbMgr.ProxyEnvWithURL(traffic.FormatProxyContextURL(sbMgr.Config().ProxyURL, srcID))
+		if proxyAddr != "" && p.proxyCACert != "" && sbMgr.EffectiveProxyURL() != "" {
+			bashEnv = sbMgr.ProxyEnvWithURL(traffic.FormatProxyContextURL(sbMgr.EffectiveProxyURL(), srcID))
 		} else {
 			bashEnv = sbMgr.ProxyEnv(proxyAddr != "")
 		}

@@ -58,14 +58,18 @@ func (t Target) Key() string {
 // Config configures the sandbox manager. Env vars supply startup defaults;
 // persisted DB settings can override mutable runtime fields via ApplyOverrides.
 type Config struct {
-	Mode               Mode
-	DockerHost         string
-	DockerToken        string
-	Image              string
-	Network            string
-	Runtime            string
-	DataDir            string
-	HostDataDir        string
+	Mode        Mode
+	DockerHost  string
+	DockerToken string
+	Image       string
+	Network     string
+	Runtime     string
+	DataDir     string
+	HostDataDir string
+	// ProxyURL is the raw ARTEX_SANDBOX_PROXY_URL value: ""/none/off =
+	// explicit proxy disabled, "auto" = detect (bridge gateway first),
+	// anything else = explicit URL. TransparentGateway suppresses proxy
+	// injection regardless; see Manager.EffectiveProxyURL.
 	ProxyURL           string
 	CACertPath         string
 	SystemCABundlePath string
