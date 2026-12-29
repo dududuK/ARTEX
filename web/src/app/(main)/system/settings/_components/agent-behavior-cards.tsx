@@ -408,18 +408,21 @@ export function AutomationExperimentalCard({
   loaded,
   taskAutoTitleEnabled,
   chatAutoTitleEnabled,
+  findingAutoVerify,
   noaCompaction,
   onSettingsUpdated,
 }: {
   loaded: boolean;
   taskAutoTitleEnabled: boolean;
   chatAutoTitleEnabled: boolean;
+  findingAutoVerify: boolean;
   noaCompaction: boolean;
   onSettingsUpdated: (s: Settings) => void;
 }) {
   const { t } = useLiveTranslation();
   const [taskTitleVal, setTaskTitleVal] = React.useState(taskAutoTitleEnabled);
   const [chatTitleVal, setChatTitleVal] = React.useState(chatAutoTitleEnabled);
+  const [autoVerifyVal, setAutoVerifyVal] = React.useState(findingAutoVerify);
   const [noaVal, setNoaVal] = React.useState(noaCompaction);
 
   React.useEffect(() => {
@@ -428,6 +431,9 @@ export function AutomationExperimentalCard({
   React.useEffect(() => {
     setChatTitleVal(chatAutoTitleEnabled);
   }, [chatAutoTitleEnabled]);
+  React.useEffect(() => {
+    setAutoVerifyVal(findingAutoVerify);
+  }, [findingAutoVerify]);
   React.useEffect(() => {
     setNoaVal(noaCompaction);
   }, [noaCompaction]);
@@ -443,6 +449,20 @@ export function AutomationExperimentalCard({
       .catch((e) => {
         setter(!value);
         toast.error(t("settings.saveFailedPrefix") + localizedError(e, t));
+      });
+  };
+
+  const toggleAutoVerify = (v: boolean) => {
+    setAutoVerifyVal(v);
+    api
+      .setSettings({ finding_auto_verify: v })
+      .then((s) => {
+        onSettingsUpdated(s);
+        toast.success(v ? t("settings.findingAutoVerifyEnabled") : t("settings.findingAutoVerifyDisabled"));
+      })
+      .catch((e) => {
+        setAutoVerifyVal(!v);
+        toast.error(t("settings.saveFailed", { message: localizedError(e, t) }));
       });
   };
 
@@ -490,6 +510,24 @@ export function AutomationExperimentalCard({
             checked={chatTitleVal}
             disabled={!loaded}
             onCheckedChange={(value) => toggleAutoTitle("chat_auto_title_enabled", value)}
+          />
+        }
+      />
+      <SettingRow
+        htmlFor="finding-auto-verify"
+        title={t("settings.findingAutoVerify")}
+        badge={
+          <Badge variant={autoVerifyVal ? "outline" : "secondary"} className="font-normal text-[11px]">
+            {autoVerifyVal ? t("settings.status.on") : t("settings.status.off")}
+          </Badge>
+        }
+        description={t("settings.findingAutoVerifyHelp")}
+        control={
+          <Switch
+            id="finding-auto-verify"
+            checked={autoVerifyVal}
+            disabled={!loaded}
+            onCheckedChange={toggleAutoVerify}
           />
         }
       />

@@ -59,6 +59,7 @@ interface SettingsFormState {
   intelligenceEnabled: boolean;
   taskAutoTitleEnabled: boolean;
   chatAutoTitleEnabled: boolean;
+  findingAutoVerify: boolean;
   trafficCapture: boolean;
   browserScreenshot: boolean;
   browserScreenshotTimestamp: boolean;
@@ -87,6 +88,7 @@ const DEFAULT_SETTINGS_STATE: SettingsFormState = {
   intelligenceEnabled: true,
   taskAutoTitleEnabled: false,
   chatAutoTitleEnabled: false,
+  findingAutoVerify: false,
   trafficCapture: false,
   browserScreenshot: true,
   browserScreenshotTimestamp: true,
@@ -116,6 +118,7 @@ function mapSettingsToState(s: Settings): SettingsFormState {
     intelligenceEnabled: s.task_intelligence_enabled !== false,
     taskAutoTitleEnabled: !!s.task_auto_title_enabled,
     chatAutoTitleEnabled: !!s.chat_auto_title_enabled,
+    findingAutoVerify: !!s.finding_auto_verify,
     trafficCapture: !!s.traffic_capture,
     browserScreenshot: s.browser_screenshot_enabled !== false,
     browserScreenshotTimestamp: s.browser_screenshot_timestamp_enabled !== false,
@@ -364,12 +367,13 @@ export default function SystemSettingsPage() {
     {
       id: "automation",
       category: "agent",
-      keywordKeys: ["settings.keywords.autoTitles", "settings.keywords.noa"],
+      keywordKeys: ["settings.keywords.autoTitles", "settings.keywords.findingAutoVerify", "settings.keywords.noa"],
       render: () => (
         <AutomationExperimentalCard
           loaded={loaded}
           taskAutoTitleEnabled={state.taskAutoTitleEnabled}
           chatAutoTitleEnabled={state.chatAutoTitleEnabled}
+          findingAutoVerify={state.findingAutoVerify}
           noaCompaction={state.noaCompaction}
           onSettingsUpdated={apply}
         />

@@ -58,6 +58,14 @@ export const settingsMessages = {
     "已关闭 noa 上下文压缩（恢复内置压缩）",
     "noa context compaction disabled; built-in compaction restored",
   ],
+  "settings.findingAutoVerifyEnabled": [
+    "已开启漏洞上报后自动独立复核",
+    "Automatic independent verification of reported findings enabled",
+  ],
+  "settings.findingAutoVerifyDisabled": [
+    "已关闭漏洞上报后自动独立复核",
+    "Automatic independent verification of reported findings disabled",
+  ],
   "settings.webSearchSaved": ["已保存网络搜索配置", "Web search settings saved"],
   "settings.braveKeySaved": ["已保存 Brave API Key", "Brave API key saved"],
   "settings.tavilyKeySaved": ["已保存 Tavily API Key", "Tavily API key saved"],
@@ -395,6 +403,11 @@ export const settingsMessages = {
   "settings.chatTitlesHelp": [
     "对话首条消息后自动生成会话标题；先显示消息截断文本，失败时保留截断标题。",
     "Generate a title after the first message. A shortened message is shown first and kept if title generation fails.",
+  ],
+  "settings.findingAutoVerify": ["漏洞上报后自动独立复核", "Auto-verify reported findings"],
+  "settings.findingAutoVerifyHelp": [
+    "默认关闭。开启后，漏洞上报落库即自动启动复测 Agent 在独立会话中复核（不阻塞上报的 Worker）；复核结论为已修复时，会自动更新该漏洞的处置状态。需先在 Agent 管理中启用 retester 并为其绑定复测工具，否则只记录日志、不启动复核。",
+    "Disabled by default. When enabled, each reported finding immediately triggers the retest Agent to verify it in an independent session (without blocking the reporting Worker); a verdict of fixed automatically updates the finding's disposition status. The retester Agent must be enabled with its retest tools bound in Agent management, otherwise this only logs and does not start verification.",
   ],
   "settings.intelligence": ["任务情报", "Task intelligence"],
   "settings.intelligenceHelp": [
@@ -844,6 +857,10 @@ export const settingsMessages = {
   ],
   "settings.keywords.noa": ["实验 noa 压缩", "experimental noa compaction context compression"],
   "settings.keywords.autoTitles": ["自动标题 任务 对话", "automatic titles task names conversations chat"],
+  "settings.keywords.findingAutoVerify": [
+    "漏洞 复核 复测 自动验证 finding verify retest",
+    "finding auto verify verification retest independent review",
+  ],
   "settings.keywords.intelligence": ["任务情报 凭据 线索", "task intelligence credentials leads sensitive data"],
   "settings.keywords.webSearch": [
     "网络搜索 Brave Tavily DuckDuckGo DeepSeek web_search",

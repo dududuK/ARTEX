@@ -3356,6 +3356,7 @@ export const settings: Settings = {
   chat_auto_title_enabled: false,
   traffic_capture: true,
   agent_traffic_binding: true,
+  finding_auto_verify: false,
   llm_record: false,
   web_search_enabled: true,
   web_search_backend: "ddgs",
