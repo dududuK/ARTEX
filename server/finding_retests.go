@@ -79,51 +79,68 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "复测补充说明最多 4000 个字符")
 		return
 	}
-	f, err := pg.GetFinding(id)
+	retest, created, status, err := s.launchFindingRetest(r.Context(), id, req.Notes)
 	if err != nil {
-		writeErr(w, 500, err.Error())
+		writeErr(w, status, err.Error())
 		return
 	}
+	code := http.StatusOK
+	if created {
+		code = http.StatusAccepted
+	}
+	writeJSON(w, code, map[string]any{"retest": retest, "created": created})
+}
+
+// retestLaunchError carries the HTTP status the manual handler should return;
+// the auto-verify path only logs it.
+type retestLaunchError struct {
+	status int
+	msg    string
+}
+
+func (e *retestLaunchError) Error() string { return e.msg }
+
+// launchFindingRetest is the shared start path for manual retests (HTTP) and
+// auto-verification (finding_auto_verify): validate the retester agent + tool
+// bindings, create-or-dedupe the retest record, and launch its conversation.
+// created=false means an active retest already exists and nothing was launched.
+func (s *Server) launchFindingRetest(ctx context.Context, findingID int64, notes string) (*db.FindingRetest, bool, int, error) {
+	pg := s.m.pg
+	f, err := pg.GetFinding(findingID)
+	if err != nil {
+		return nil, false, 500, err
+	}
 	if f == nil {
-		writeErr(w, 404, "finding not found")
-		return
+		return nil, false, 404, &retestLaunchError{404, "finding not found"}
 	}
 	a, err := pg.GetAgentByKey(db.FindingRetestAgentKey)
 	if err != nil {
-		writeErr(w, 500, err.Error())
-		return
+		return nil, false, 500, err
 	}
 	if a == nil || !a.Enabled {
-		writeErr(w, 409, "漏洞复测 Agent 不存在或未启用，请在 Agent 管理中配置 retester")
-		return
+		return nil, false, 409, &retestLaunchError{409, "漏洞复测 Agent 不存在或未启用，请在 Agent 管理中配置 retester"}
 	}
 	for _, key := range []string{"get_finding_retest_context", "record_finding_retest_result"} {
 		t, err := pg.GetTool(key)
 		if err != nil {
-			writeErr(w, 500, err.Error())
-			return
+			return nil, false, 500, err
 		}
 		if t == nil || !t.Enabled || !slices.Contains(t.Agents, a.Key) {
-			writeErr(w, 409, "请为复测 Agent 启用并绑定工具："+key)
-			return
+			return nil, false, 409, &retestLaunchError{409, "请为复测 Agent 启用并绑定工具：" + key}
 		}
 	}
 	if s.resolveChatAgent(&db.Conversation{AgentKey: a.Key}) == nil {
-		writeErr(w, 503, s.chatUnavailableReason())
-		return
+		return nil, false, 503, &retestLaunchError{503, s.chatUnavailableReason()}
 	}
 	if s.ctx.Err() != nil {
-		writeErr(w, 503, "服务正在停止")
-		return
+		return nil, false, 503, &retestLaunchError{503, "服务正在停止"}
 	}
-	retest, conv, created, err := pg.CreateFindingRetest(r.Context(), id, req.Notes)
+	retest, conv, created, err := pg.CreateFindingRetest(ctx, findingID, notes)
 	if errors.Is(err, sql.ErrNoRows) {
-		writeErr(w, 404, "finding not found")
-		return
+		return nil, false, 404, &retestLaunchError{404, "finding not found"}
 	}
 	if err != nil {
-		writeErr(w, 500, err.Error())
-		return
+		return nil, false, 500, err
 	}
 	if created {
 		busyKey := s.convBusyKey(conv.ID)
@@ -132,11 +149,31 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 		s.chatMu.Unlock()
 		s.runConversation(conv, retest.InitialMessage(), busyKey)
 	}
-	code := http.StatusOK
-	if created {
-		code = http.StatusAccepted
+	return retest, created, 0, nil
+}
+
+// maybeAutoVerifyFinding is the Manager findingReported callback: when the
+// finding_auto_verify setting is on, a freshly reported finding immediately
+// gets an independent retest session (Xalgorix/OpenHack verifier pattern).
+// Async and best-effort — never blocks or fails the reporting worker; a
+// missing/disabled retester only logs. Verdict semantics are the retester's
+// existing ones: only a fixed verdict auto-marks the finding 已修复, so
+// enabling this also enables that disposition change without a human click.
+func (s *Server) maybeAutoVerifyFinding(findingID int64) {
+	if s.m == nil || s.m.pg == nil || findingID <= 0 {
+		return
 	}
-	writeJSON(w, code, map[string]any{"retest": retest, "created": created})
+	if !s.m.pg.GetBool(settingFindingAutoVerify, defaultFindingAutoVerify) {
+		return
+	}
+	go func() {
+		_, created, _, err := s.launchFindingRetest(s.ctx, findingID, "自动复核：finding 上报后由 finding_auto_verify 触发的独立复核。")
+		if err != nil {
+			log.Printf("[auto-verify] finding %d: %v", findingID, err)
+			return
+		}
+		log.Printf("[auto-verify] finding %d: retest launched (created=%v)", findingID, created)
+	}()
 }
 
 // Both tools derive the finding from server-owned conversation context. Tool

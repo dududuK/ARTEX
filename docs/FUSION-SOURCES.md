@@ -30,8 +30,8 @@ Ground rules for fusion:
 | RedAmon | ~4k | MIT | AI red-team / attack-surface automation | Surveyed; nothing ported yet. |
 | Nebula | ~1.2k | BSD-2-Clause | LLM-assisted pentest CLI | Surveyed; nothing ported yet. |
 | [elementalsouls/Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) | ~41k | MIT (code) / CC BY 4.0 (content) | 88 Claude Code skills, hunt-* per vulnerability class | **Fused (batch 2):** 12 selected skills distilled (below). |
-| [xalgorix/xalgorix](https://github.com/xalgorix/xalgorix) | ~1.8k | Apache-2.0 | Go agent, 330 skills in 17 categories, independent verifier re-exploits findings | Surveyed 2026-12-29; verifier design + skill categories pending evaluation. |
-| [openhackai/OpenHack](https://github.com/openhackai/OpenHack) | ~6.5k | AGPL-3.0 | TypeScript harness; second agent reproduces each finding, proof script executed | Design borrowing only: verifier + proof-script pattern. Self-reported benchmark vs ARTEX/Strix is not reproducible (scoring harness unpublished) — figures discounted. |
+| [xalgorix/xalgorix](https://github.com/xalgorix/xalgorix) | ~1.8k | Apache-2.0 | Go agent, 330 skills in 17 categories, independent verifier re-exploits findings | **Verifier landed:** auto-verify switch + `skills/finding-verification` (below); deterministic verify_* tools not ported, listed as follow-up. Skill categories still pending. |
+| [openhackai/OpenHack](https://github.com/openhackai/OpenHack) | ~6.5k | AGPL-3.0 | TypeScript harness; second agent reproduces each finding, proof script executed | **Verifier landed** (independent reproduction + three-state verdict, below); proof-script execution not ported. Self-reported benchmark vs ARTEX/Strix is not reproducible (scoring harness unpublished) — figures discounted. |
 | [1clawAI/redclaw](https://github.com/1clawAI/redclaw) | ~23 | AGPL-3.0 | Rust, Ed25519-signed scope enforced at planner / tool gate / egress / target gate; agent red-team suite | Design note only (signed scope); too new/small to port. |
 | [aels/redcat](https://github.com/aels/redcat) | ~419 | NOASSERTION | Hypothesis-driven harness, 1,687 skills aggregated from 112 upstream repos | **Not ported:** license unclear and aggregated provenance uncontrolled; methodology noted only. |
 
@@ -145,11 +145,15 @@ removed):
 
 ### Noted for later evaluation
 
-- **Xalgorix / OpenHack verifier pattern:** an independent verifier
-  re-exploits every finding before it is reported (OpenHack also
-  executes a proof script). Three projects converging on independent
-  re-verification is a real signal; ARTEX's retester is the natural
-  landing spot if this is adopted.
+- **Xalgorix / OpenHack verifier pattern — landed:** ARTEX already had
+  manual retests (retester agent, reproduced/fixed/inconclusive); the gap
+  was findings counting as confirmed without independent re-verification.
+  Now: `finding_auto_verify` setting (default off) auto-launches a retest
+  session on every `report_finding`, `skills/finding-verification` carries
+  the control/probe + proof-definition methodology, and planner/reporter
+  guidance requires labelling unverified findings 未复核. Not ported:
+  Xalgorix's deterministic `verify_*` tools and OpenHack's proof-script
+  execution — listed as follow-up if LLM retests prove too soft.
 - **RedClaw signed scope:** Ed25519-signed authorization enforced at
   four points. Recorded as a design reference for scope hardening.
 - **RedCat:** not ported — NOASSERTION license over content aggregated

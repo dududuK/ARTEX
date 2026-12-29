@@ -10,6 +10,12 @@ import (
 
 const findingIDGuidance = "\n\n**漏洞编号约定**：finding_id 是独立漏洞记录 ID；finding_node_id 是探索节点 ID。list_findings / list_task_findings / node_detail / get_task_node_detail 的 id 保留为探索节点 ID，应从同一返回的 finding_id 读取独立编号。get_finding_traffic / bind_finding_traffic 用独立 finding_id。旧 update_finding_report 的 finding_id 参数仍传 finding_node_id。不要把 report_finding 第一行的数字用于证据工具，也不要遇到编号错误后猜测其他数字。"
 
+// findingVerificationGuidance is injected for planner/reporter instead of
+// editing plannerDefaultTmpl: that template is an editable seed (first-insert
+// only), so a rule added there would never reach existing deployments. The
+// guidance path is assembled per run and reaches every deployment.
+const findingVerificationGuidance = "\n\n**独立复核标注**：finding 上报不等于已确认。未经独立复核（retest verdict 为 reproduced，或专门的验证意图给出结论）的 finding，在判定目标完成、生成报告意图或汇总计数时必须标注「未复核」，不得当作已确认漏洞计数；verdict 为 fixed 的按已修复处理，inconclusive 的标注无法确认及阻塞原因。开启 finding_auto_verify 后复核会自动启动，但结论出来前仍是未复核。"
+
 // The server supplies the persisted setting. A missing setting/host is off.
 // Consulted at assembly and again on writes so an already-running session
 // cannot keep binding after the user switches the feature off.
@@ -22,10 +28,25 @@ func findingTrafficBindingEnabled() bool {
 // Applied after ToolResolve: user descriptions and prompts remain intact, while
 // all actual reporters (including Planner and custom chat agents) see the same
 // API contract. Disabled/unbound tools are never reintroduced here.
+// verificationGuidanceFor returns the unverified-labelling rule for roles that
+// judge completion or write reports — only when they actually hold a finding
+// tool, so a planner stripped of tools gets no orphan guidance.
+func verificationGuidanceFor(agentKey string, has map[string]bool) string {
+	if agentKey != "planner" && agentKey != "reporter" {
+		return ""
+	}
+	if has["report_finding"] || has["list_findings"] || has["list_task_findings"] || has["update_finding_report"] || has["prove_goal"] || has["goal_met"] {
+		return findingVerificationGuidance
+	}
+	return ""
+}
+
 func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.CoreTool, string) {
 	if !findingTrafficBindingEnabled() {
 		out := make([]actool.CoreTool, 0, len(tools))
+		has := map[string]bool{}
 		for _, tool := range tools {
+			has[tool.Name()] = true
 			if tool.Name() == "bind_finding_traffic" {
 				continue
 			}
@@ -44,7 +65,7 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 			}
 			out = append(out, tool)
 		}
-		return out, ""
+		return out, verificationGuidanceFor(agentKey, has)
 	}
 	out := append([]actool.CoreTool(nil), tools...)
 	has := map[string]bool{}
@@ -76,6 +97,7 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 	if has["update_finding_report"] && has["bind_finding_traffic"] && has["get_finding_traffic"] {
 		guidance += "\n\n**报告前自动关联流量（已开启）**：你负责为本次触发的漏洞核对并绑定流量，再撰写报告。先从 report_finding 返回 JSON 或 get_task_node_detail / list_task_findings 取得明确的 finding_id 与 finding_node_id。读取漏洞详情、对应意图的执行记录及已有证据清单，优先使用上报者交接的真实 ID。若本次验证为 HTTP 且流量工具可用，用 traffic_search 筛选候选，再用 traffic_get 逐条核实请求/响应确实支持该漏洞；域名和时间只用于筛选，不证明归属。将确认的证据按复现顺序用 bind_finding_traffic(finding_id, traffic_refs) 关联，选择 baseline / proof / verification / supporting 并说明用途。只能操作本次漏洞，不重复创建漏洞或重新探测目标。绑定成功后重新调用 get_finding_traffic 获取最新 version，读取所需正文，再将实际读取的 version 作为 evidence_version 传给 update_finding_report（其 finding_id 参数仍用 finding_node_id）。已有绑定不必重复追加。TCP、未采集、工具不可用或没有确切匹配时，跳过自动绑定，依据文字/命令证据正常写报告并说明原因，不得为凑齐流量而猜测。绑定失败不宣称成功；保留已有证据并在报告说明未绑定原因。"
 	}
+	guidance += verificationGuidanceFor(agentKey, has)
 	if guidance != "" || has["get_finding_traffic"] || has["update_finding_report"] {
 		guidance += "\n\n**流量 ID 约定**：流量页面展示/复制的流量 ID 就是 traffic_search 返回的 id，也是 traffic_get(id) 和 traffic_refs[].traffic_id 使用的原始字符串。它不是列表行号，不随分页、排序或筛选变化。用户交接完整 ID 时优先直接用 traffic_get 读取并核实，不要改写、截短或猜测 ID；报告引用流量证据时保留对应完整 ID，方便从流量页面检索。" + findingIDGuidance
 	}

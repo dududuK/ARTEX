@@ -92,9 +92,10 @@ type ToolSet struct {
 	// stored and read on the next round triggered by other events). debounced.
 	notify func()
 	// notifyFinding, if set, wakes the task's planner when this run reports a finding,
-	// carrying (intentID, summary) so the round can spell out which intent found what.
+	// carrying (intentID, findingID, summary) so the round can spell out which intent
+	// found what, and the server can auto-verify the finding when that setting is on.
 	// Wired for workers; nil elsewhere → falls back to notify (bare wake).
-	notifyFinding func(intentID int64, summary string)
+	notifyFinding func(intentID, findingID int64, summary string)
 	// resumeTask, if set, revives the task after a graph change that should make a
 	// stopped task run again (currently: set_goals adds a goal). It flips a terminal/
 	// paused task back to running and (re)starts the engine loops — a plain notify()
@@ -134,7 +135,7 @@ func (t *ToolSet) SetResumeTask(fn func()) { t.resumeTask = fn }
 func (t *ToolSet) SetNotify(fn func()) { t.notify = fn }
 
 // SetNotifyFinding wires the finding-wake callback (see ToolSet.notifyFinding).
-func (t *ToolSet) SetNotifyFinding(fn func(int64, string)) { t.notifyFinding = fn }
+func (t *ToolSet) SetNotifyFinding(fn func(int64, int64, string)) { t.notifyFinding = fn }
 
 // EnrichTrigger is the enrichment engine seen from the tool layer (see package
 // enrich). Kept as an interface here to avoid coupling agent → enrich.
@@ -1301,7 +1302,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			if iid <= 0 {
 				iid = t.ownerNode
 			}
-			t.notifyFinding(iid, a.Summary)
+			t.notifyFinding(iid, recorded.FindingID, a.Summary)
 		} else if t.notify != nil {
 			t.notify()
 		}

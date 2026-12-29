@@ -292,6 +292,8 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedFindingRetester(); err != nil {
 			log.Printf("[retester] seed: %v", err)
 		}
+		// finding 上报 → 自动独立复核（finding_auto_verify 开关，默认关）。
+		m.SetFindingReportedCallback(s.maybeAutoVerifyFinding)
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter() // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
 		// Calendar scheduler starts after persisted tasks are restored.
@@ -4314,6 +4316,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"opsec_enabled":                        s.m.pg.GetBool(settingOpsecEnabled, false),
 		"prohibited_targets_enabled":           s.m.pg.GetBool(settingProhibitedTargetsEnabled, defaultProhibitedTargetsEnabled),
 		"agent_traffic_binding":                s.m.pg.GetBool(settingAgentTrafficBinding, defaultAgentTrafficBinding),
+		"finding_auto_verify":                  s.m.pg.GetBool(settingFindingAutoVerify, defaultFindingAutoVerify),
 		"task_intelligence_enabled":            s.m.pg.GetBool(db.SettingTaskIntelligence, db.DefaultTaskIntelligence),
 		db.SettingTaskAutoTitle:                s.m.pg.GetBool(db.SettingTaskAutoTitle, false),
 		db.SettingChatAutoTitle:                s.m.pg.GetBool(db.SettingChatAutoTitle, false),
@@ -4415,6 +4418,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		OpsecEnabled             *bool `json:"opsec_enabled"`
 		ProhibitedTargetsEnabled *bool `json:"prohibited_targets_enabled"`
 		AgentTrafficBinding      *bool `json:"agent_traffic_binding"`
+		FindingAutoVerify        *bool `json:"finding_auto_verify"` // 上报后自动独立复核，默认关；即时生效
 		TaskIntelligence         *bool `json:"task_intelligence_enabled"`
 		TaskAutoTitle            *bool `json:"task_auto_title_enabled"`
 		ChatAutoTitle            *bool `json:"chat_auto_title_enabled"`
@@ -4624,6 +4628,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.AgentTrafficBinding != nil {
 		if err := s.m.pg.SetBool(settingAgentTrafficBinding, *req.AgentTrafficBinding); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.FindingAutoVerify != nil {
+		if err := s.m.pg.SetBool(settingFindingAutoVerify, *req.FindingAutoVerify); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

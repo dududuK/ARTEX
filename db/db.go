@@ -406,6 +406,9 @@ var builtinSkillVisibility = map[string][]string{
 	"hunt-business-logic": {"pentest", "worker"},
 	"evidence-hygiene":    {"pentest", "worker", "planner", "mainagent"},
 	"triage-validation":   {"pentest", "worker", "planner", "mainagent"},
+	// Xalgorix/OpenHack verifier pattern: independent finding re-verification
+	// methodology; planner sees it to label unverified findings as such.
+	"finding-verification": {"pentest", "worker", "planner"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default

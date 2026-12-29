@@ -292,6 +292,7 @@ type Manager struct {
 	tasks                     map[string]*Task
 	workerConfigChanged       func()
 	taskTerminal              func(taskID, status string)
+	findingReported           func(findingID int64)
 	active                    string
 	trafficOn                 bool // 流量捕获开关（默认关；settings.traffic_capture）
 	llmRecOn                  bool // LLM 录制开关（默认关；settings.llm_record）
@@ -345,6 +346,27 @@ func (m *Manager) SetTaskTerminalCallback(callback func(taskID, status string)) 
 	m.mu.Unlock()
 }
 
+// SetFindingReportedCallback installs a callback invoked after report_finding
+// persists a finding (outside Manager locks, on the reporting worker's goroutine
+// — the callback must not block; Server's auto-verify launches async).
+func (m *Manager) SetFindingReportedCallback(callback func(findingID int64)) {
+	m.mu.Lock()
+	m.findingReported = callback
+	m.mu.Unlock()
+}
+
+func (m *Manager) notifyFindingReported(findingID int64) {
+	if findingID <= 0 {
+		return
+	}
+	m.mu.RLock()
+	callback := m.findingReported
+	m.mu.RUnlock()
+	if callback != nil {
+		callback(findingID)
+	}
+}
+
 func (m *Manager) notifyTaskTerminal(taskID, status string) {
 	m.mu.RLock()
 	callback := m.taskTerminal
@@ -362,12 +384,16 @@ const (
 	settingOpsecEnabled             = "opsec_enabled"
 	settingProhibitedTargetsEnabled = "prohibited_targets_enabled"
 	settingAgentTrafficBinding      = "agent_traffic_binding"
-	settingWebSearchOn              = "web_search_enabled"
-	settingWebSearchBackend         = "web_search_backend"
-	settingBraveKey                 = "brave_search_api_key"
-	settingTavilyKey                = "tavily_search_api_key"
-	settingDeepSeekSearchKey        = "deepseek_search_api_key"
-	settingWebSearchProxy           = "web_search_proxy"
+	// settingFindingAutoVerify: report_finding 落库后自动启动独立复核（retester
+	// 会话）。默认关——开启后每条新 finding 多跑一个复核会话，成本与处置语义
+	// （fixed 自动改已修复）都随之生效，须用户显式打开。
+	settingFindingAutoVerify = "finding_auto_verify"
+	settingWebSearchOn       = "web_search_enabled"
+	settingWebSearchBackend  = "web_search_backend"
+	settingBraveKey          = "brave_search_api_key"
+	settingTavilyKey         = "tavily_search_api_key"
+	settingDeepSeekSearchKey = "deepseek_search_api_key"
+	settingWebSearchProxy    = "web_search_proxy"
 	// settingGlobalProxy is the global egress proxy for all target traffic
 	// (http/https/socks5). Empty = direct. Distinct from web_search_proxy (which
 	// only routes the search backend) and the per-profile LLM proxy.
@@ -402,6 +428,7 @@ const (
 	defaultBrowserScreenshot        = true
 	defaultScreenshotTimestamp      = true
 	defaultAgentTrafficBinding      = true
+	defaultFindingAutoVerify        = false
 	defaultProhibitedTargetsEnabled = true
 )
 
