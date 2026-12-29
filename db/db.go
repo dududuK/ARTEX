@@ -377,6 +377,18 @@ var builtinSkillVisibility = map[string][]string{
 	"third-party-code-review": {"pentest", "worker"},
 	"electron-fuses":          {"pentest", "worker"},
 	"homoglyph":               {"pentest", "worker"},
+	// Fusion batch 1 (see docs/FUSION-SOURCES.md): whitebox-exploit-*
+	// distilled from KeygraphHQ/shannon exploit prompts (AGPL-3.0) —
+	// proof-based verification methodology for pentest/worker.
+	// owasp-top10-coverage adapted from usestrix/strix (Apache-2.0);
+	// planner also sees it for per-category coverage planning.
+	"whitebox-exploit-injection": {"pentest", "worker"},
+	"whitebox-exploit-auth":      {"pentest", "worker"},
+	"whitebox-exploit-authz":     {"pentest", "worker"},
+	"whitebox-exploit-ssrf":      {"pentest", "worker"},
+	"whitebox-exploit-xss":       {"pentest", "worker"},
+	"whitebox-exploit-misc":      {"pentest", "worker"},
+	"owasp-top10-coverage":       {"pentest", "worker", "planner"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
