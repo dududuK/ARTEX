@@ -184,3 +184,30 @@ func (s *ExplorationStore) AmendThreatModel(ctx context.Context, taskID int64, t
 	}
 	return updated, nil
 }
+
+// ListThreatModelsByTask returns every model on the task, oldest first,
+// for the read-only HTTP API (no exploration context needed).
+func (d *DB) ListThreatModelsByTask(ctx context.Context, taskID int64) ([]*ThreatModel, error) {
+	rows, err := d.QueryContext(ctx,
+		`SELECT `+threatModelCols+` FROM task_threat_models WHERE task_id=$1 ORDER BY id`, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*ThreatModel{}
+	for rows.Next() {
+		m, err := scanThreatModel(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// GetThreatModelByID returns one model scoped to its task, or nil if the
+// model does not exist or belongs to another task.
+func (d *DB) GetThreatModelByID(ctx context.Context, taskID, modelID int64) (*ThreatModel, error) {
+	return scanThreatModel(d.QueryRowContext(ctx,
+		`SELECT `+threatModelCols+` FROM task_threat_models WHERE task_id=$1 AND id=$2`, taskID, modelID))
+}

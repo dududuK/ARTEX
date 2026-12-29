@@ -2232,3 +2232,24 @@ export interface ProxyRoutesState {
   containers: ContainerRouteStatusItem[];
   gateway: TransparentGatewayStatus;
 }
+
+export interface ThreatModelSummary {
+  id: number;
+  task_id: number;
+  target_key: string;
+  target: string;
+  excerpt: string;
+  amendment_count: number;
+  author: string;
+  created_at: string;
+  updated_at: string;
+}
+export interface ThreatModelAmendment {
+  author: string;
+  text: string;
+  created_at: string;
+}
+export interface ThreatModelDetail extends Omit<ThreatModelSummary, "excerpt" | "amendment_count"> {
+  content: string;
+  amendments: ThreatModelAmendment[];
+}

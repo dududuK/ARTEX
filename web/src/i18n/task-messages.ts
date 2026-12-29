@@ -943,4 +943,20 @@ export const taskMessages = {
     "请选择代理池节点或输入自定义代理 URL",
     "Select a proxy pool node or enter a custom proxy URL",
   ],
+  "threatModel.tab": ["威胁模型", "Threat Model"],
+  "threatModel.empty": ["暂无威胁模型", "No threat model yet"],
+  "threatModel.emptyHelp": [
+    "Planner 立基线后，威胁模型会出现在这里：攻击者、信任边界、攻击面与严重度校准，Worker 开工前先读它对齐口径。",
+    "Once the planner sets the baseline, the threat model appears here: attacker, trust boundaries, attack surface and severity calibration that workers read before starting.",
+  ],
+  "threatModel.amendments": ["修正记录（{{count}}）", "Amendments ({{count}})"],
+  "threatModel.noAmendments": ["暂无修正记录", "No amendments yet"],
+  "threatModel.byline": ["{{author}} · 更新于 {{time}}", "{{author}} · updated {{time}}"],
+  "threatModel.createdBy": ["基线由 {{author}} 建立 · {{time}}", "Baseline by {{author}} · {{time}}"],
+  "threatModel.refresh": ["刷新", "Refresh"],
+  "threatModel.loadFailed": ["威胁模型加载失败：{{message}}", "Could not load threat models: {{message}}"],
+  "threatModel.readOnly": [
+    "只读视图：写入与修正由 Agent 经 set/amend_threat_model 工具完成。",
+    "Read-only view: agents write and amend via the set/amend_threat_model tools.",
+  ],
 } as const;

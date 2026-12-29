@@ -30,6 +30,8 @@ import type {
   ConvTokenSummary,
   CoverageAssetRefs,
   CoverageGraphData,
+  ThreatModelDetail,
+  ThreatModelSummary,
   CredentialTrafficDetail,
   DailyTokenBucket,
   DeleteTaskOptions,
@@ -743,6 +745,9 @@ export const api = {
     }>(`/tasks/${id}/coverage`),
   // 资产覆盖图：范围内全部资产 + 连接用的根域名/公司节点，含 tested/in_scope。
   taskCoverageGraph: (id: string) => get<CoverageGraphData>(`/tasks/${id}/coverage-graph`),
+  // 威胁模型只读视图：写入仍走 set/amend_threat_model 工具。
+  threatModels: (id: string) => get<{ items: ThreatModelSummary[] }>(`/tasks/${id}/threat-models`),
+  threatModel: (id: string, modelId: number) => get<ThreatModelDetail>(`/tasks/${id}/threat-models/${modelId}`),
   startTopologyMapping: (id: string) =>
     post<{ status: string; agent_key: string; conversation_id: number }>(`/tasks/${id}/topology-mapping`, {}),
   topologyMappingStatus: (id: string) =>
