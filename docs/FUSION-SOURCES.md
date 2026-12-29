@@ -21,7 +21,7 @@ Ground rules for fusion:
 
 | Project | Stars | License | Stack / shape | Fusion status |
 |---|---|---|---|---|
-| [usestrix/strix](https://github.com/usestrix/strix) | ~83k | Apache-2.0 | Python, autonomous agents + Docker sandbox, consumer skills | **Fused:** OWASP coverage skill (batch 1) + analysis methodology 4-pack (below). SARIF export, framework/technology skills, threat_model remain candidates. |
+| [usestrix/strix](https://github.com/usestrix/strix) | ~83k | Apache-2.0 | Python, autonomous agents + Docker sandbox, consumer skills | **Fused:** OWASP coverage skill (batch 1) + analysis methodology 4-pack + framework/technology selection (below). SARIF export and threat_model remain candidates. |
 | [KeygraphHQ/shannon](https://github.com/KeygraphHQ/shannon) | ~55k | AGPL-3.0 | TypeScript, white-box pipeline: recon → vuln analysis → per-class exploit agents → report | **Fused (batch 1):** six proof-based exploit-verification skills. |
 | [vxcontrol/pentagi](https://github.com/vxcontrol/pentagi) | ~37k | MIT | Go multi-agent (primary/coder/pentester/reflector/memorist…), pgvector long-term memory | **Reflector landed** as write-back correction (`agent/reflector.go`); memorist/pgvector design borrowing only (see below); no code ported. |
 | [0x4m4/hexstrike-ai](https://github.com/0x4m4/hexstrike-ai) | ~17k | MIT | Python MCP bridge exposing 100+ security tools to an LLM client | **Documented as optional external MCP** (below); not bundled, not enabled by default. |
@@ -86,8 +86,52 @@ verify_* tools, finding_auto_verify, retester three-state verdict):
 Not ported from Strix: vulnerability-class skills (overlap hunt-* /
 whitebox-exploit-*), tooling skills (already covered), finding dedupe
 (ARTEX finding_cases is finer), telemetry. Later candidates: SARIF
-report export, framework/technology skills (springboot/django/nextjs/
-auth0/firebase/supabase), threat_model step for the planner.
+report export, threat_model step for the planner.
+
+### Strix frameworks/technologies → `skills/{framework-*,tech-*}` (Apache-2.0 → AGPL-3.0)
+
+Nine per-stack check-surface skills distilled from Strix's
+`skills/frameworks/` and `skills/technologies/`, rewritten around
+ARTEX tools (traffic_search / record_fact / verify_* /
+bind_finding_traffic / report_finding) with a uniform structure:
+fingerprint, dangerous defaults, reachability-ordered checklist,
+tooling, false positives. They own each stack's seams and default
+traps; generic per-class methodology stays with hunt-* /
+whitebox-exploit-* / api-security. Visibility: pentest/worker only.
+
+- **framework-springboot** — Actuator/H2 exposure, filter-chain
+  ordering and coverage, method-security proxy gaps, DTO
+  over-binding, Spring Data REST exports, Jackson polymorphism, SpEL.
+- **framework-django** — DEBUG/settings leakage, DRF permission-class
+  gaps, serializer mass assignment, ORM raw-query escapes, admin,
+  Channels parity, SECRET_KEY/session issues.
+- **framework-nextjs** — middleware-only authorization bypass,
+  Server Actions as public endpoints, RSC/flight leakage, cache
+  boundaries, `__NEXT_DATA__` over-fetching, image-optimizer SSRF,
+  Edge/Node divergence.
+- **framework-nestjs** — guard decorator-stack gaps, `@Public()`
+  metadata overreach, ValidationPipe whitelist/nested bypass,
+  serialization leaks, transport parity (HTTP/WS/microservice).
+- **framework-fastapi** — dependency-injection auth gaps (Depends vs
+  Security, token presence as auth), production docs exposure,
+  Pydantic extra-field/coercion abuse, mounted sub-app bypass.
+- **tech-auth0** — callback/origin allowlists, audience/scope/
+  permissions non-enforcement, Rules/Actions claim injection,
+  Organizations boundary, MFA step-up bypass, Management API exposure.
+- **tech-firebase** — Firestore/Realtime/Storage rules gaps, both
+  Storage front doors (rules vs GCS IAM/ACL), Functions trusting
+  client identity, App Check is not authorization.
+- **tech-supabase** — RLS per-operation gaps, PostgREST over-fetch,
+  SECURITY DEFINER RPCs, secret/service_role key exposure, Edge
+  Functions, Realtime/GraphQL parity.
+- **tech-grafana-prometheus** — anonymous/default-cred access,
+  data-source proxy SSRF pivots, backend credential harvesting,
+  Prometheus inventory leakage, version→CVE matching, silencing.
+
+Skipped from Strix technologies: electron (ARTEX has electron-fuses),
+llm_applications (ai-app-security), active_directory
+(ad-network-audit). Remaining Strix candidates: SARIF report export,
+threat_model step for the planner.
 
 ## Documented, not bundled: HexStrike as an external MCP
 

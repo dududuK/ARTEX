@@ -418,6 +418,18 @@ var builtinSkillVisibility = map[string][]string{
 	"severity-calibration":   {"pentest", "worker", "planner", "mainagent"},
 	"fix-verification":       {"pentest", "worker", "planner"},
 	"source-aware-discovery": {"pentest", "worker", "planner"},
+	// Strix framework/technology selection (see docs/FUSION-SOURCES.md):
+	// per-stack check surfaces for pentest/worker; planner does not need
+	// framework detail.
+	"framework-springboot":    {"pentest", "worker"},
+	"framework-django":        {"pentest", "worker"},
+	"framework-nextjs":        {"pentest", "worker"},
+	"framework-nestjs":        {"pentest", "worker"},
+	"framework-fastapi":       {"pentest", "worker"},
+	"tech-auth0":              {"pentest", "worker"},
+	"tech-firebase":           {"pentest", "worker"},
+	"tech-supabase":           {"pentest", "worker"},
+	"tech-grafana-prometheus": {"pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
