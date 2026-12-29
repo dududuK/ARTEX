@@ -21,7 +21,7 @@ Ground rules for fusion:
 
 | Project | Stars | License | Stack / shape | Fusion status |
 |---|---|---|---|---|
-| [usestrix/strix](https://github.com/usestrix/strix) | ~83k | Apache-2.0 | Python, autonomous agents + Docker sandbox, consumer skills | **Fused:** OWASP coverage skill (batch 1) + analysis methodology 4-pack + framework/technology selection + threat_model tools (below). SARIF export remains a candidate. |
+| [usestrix/strix](https://github.com/usestrix/strix) | ~83k | Apache-2.0 | Python, autonomous agents + Docker sandbox, consumer skills | **Fused:** OWASP coverage skill (batch 1) + analysis methodology 4-pack + framework/technology selection + threat_model tools + SARIF export (below). |
 | [KeygraphHQ/shannon](https://github.com/KeygraphHQ/shannon) | ~55k | AGPL-3.0 | TypeScript, white-box pipeline: recon → vuln analysis → per-class exploit agents → report | **Fused (batch 1):** six proof-based exploit-verification skills. |
 | [vxcontrol/pentagi](https://github.com/vxcontrol/pentagi) | ~37k | MIT | Go multi-agent (primary/coder/pentester/reflector/memorist…), pgvector long-term memory | **Reflector landed** as write-back correction (`agent/reflector.go`); memorist/pgvector design borrowing only (see below); no code ported. |
 | [0x4m4/hexstrike-ai](https://github.com/0x4m4/hexstrike-ai) | ~17k | MIT | Python MCP bridge exposing 100+ security tools to an LLM client | **Documented as optional external MCP** (below); not bundled, not enabled by default. |
@@ -85,7 +85,7 @@ verify_* tools, finding_auto_verify, retester three-state verdict):
 
 Not ported from Strix: vulnerability-class skills (overlap hunt-* /
 whitebox-exploit-*), tooling skills (already covered), finding dedupe
-(ARTEX finding_cases is finer), telemetry. Later candidate: SARIF report export.
+(ARTEX finding_cases is finer), telemetry.
 
 ### Strix frameworks/technologies → `skills/{framework-*,tech-*}` (Apache-2.0 → AGPL-3.0)
 
@@ -129,7 +129,7 @@ whitebox-exploit-* / api-security. Visibility: pentest/worker only.
 
 Skipped from Strix technologies: electron (ARTEX has electron-fuses),
 llm_applications (ai-app-security), active_directory
-(ad-network-audit). Remaining Strix candidate: SARIF report export.
+(ad-network-audit).
 
 ### Strix threat_model → `set/get/amend_threat_model` tools + `skills/threat-modeling` (Apache-2.0 → AGPL-3.0)
 
@@ -271,3 +271,16 @@ removed):
 
 Anything copyleft-incompatible, unlicensed, or of unclear provenance is
 survey-only: read for ideas, never adapted into the tree.
+
+### Strix SARIF → findings export `format=sarif` (Apache-2.0 → AGPL-3.0)
+
+SARIF 2.1.0 export on the existing findings-export endpoint
+(`server/finding_sarif.go`, design distilled from Strix
+`strix/report/sarif.py`): one rule per VulnClass (CWE tag inferred from a
+keyword table, never guessed), one result per finding with severity→level
+mapping, asset-URL locations (logical-location fallback), stable
+`partialFingerprints` for GitHub code-scanning dedup, and properties
+carrying disposition status plus the latest retest verdict — findings
+without a verdict are labeled `unverified`, never confirmed. Report
+bodies and traffic evidence are not embedded (truncated message,
+reference ids only). Export dialog gains a SARIF format option.

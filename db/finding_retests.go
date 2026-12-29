@@ -148,6 +148,34 @@ func (d *DB) ListFindingRetests(findingID int64) ([]*FindingRetest, error) {
 	return out, rows.Err()
 }
 
+// LatestFindingVerdicts returns the newest recorded retest verdict per
+// finding (reproduced/fixed/inconclusive). Findings that were never retested
+// — or whose retests have no verdict yet — are absent from the map, so
+// exporters can label them unverified instead of guessing.
+func (d *DB) LatestFindingVerdicts(ctx context.Context, findingIDs []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	if len(findingIDs) == 0 {
+		return out, nil
+	}
+	rows, err := d.QueryContext(ctx, `SELECT DISTINCT ON (finding_id) finding_id, verdict
+		FROM finding_retests
+		WHERE finding_id = ANY($1::bigint[]) AND verdict <> ''
+		ORDER BY finding_id, finished_at DESC NULLS LAST, id DESC`, findingIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var verdict string
+		if err := rows.Scan(&id, &verdict); err != nil {
+			return nil, err
+		}
+		out[id] = verdict
+	}
+	return out, rows.Err()
+}
+
 func (d *DB) FindingRetestForConversation(ctx context.Context, conversationID int64) (*FindingRetest, error) {
 	r, err := scanRetest(d.QueryRowContext(ctx, `SELECT `+retestCols+` FROM finding_retests WHERE conversation_id=$1`, conversationID))
 	if err != nil || r == nil {

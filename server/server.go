@@ -2854,7 +2854,7 @@ func (s *Server) getFinding(w http.ResponseWriter, r *http.Request) {
 //
 //	scope   = filtered（沿用页面筛选）| all（全部）| selected（勾选的 ids）
 //	format  = md-single（整合一份 .md）| md-zip（一漏洞一 .md,打包 zip）
-//	          | csv | json
+//	          | csv | json | sarif（SARIF 2.1.0,供 GitHub code scanning 等外部工具导入）
 //	ids     = 逗号分隔的 finding id（scope=selected 时必填）
 //	筛选参数 severity/status/vulnclass/task_id/q/sort 与列表接口一致（scope=filtered 用）。
 func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
@@ -2967,6 +2967,40 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(out)
+	case "sarif":
+		assets := s.resolveFindingAssets(fs)
+		// Verdicts keyed by finding id; consolidated case composites also
+		// consult member findings so a reproduced member is not lost.
+		var verdictIDs []int64
+		for _, f := range fs {
+			verdictIDs = append(verdictIDs, f.ID)
+			verdictIDs = append(verdictIDs, f.ExportMemberIDs...)
+		}
+		rawVerdicts, err := s.m.pg.LatestFindingVerdicts(r.Context(), verdictIDs)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		verdicts := map[int64]string{}
+		for _, f := range fs {
+			if v := rawVerdicts[f.ID]; v != "" {
+				verdicts[f.ID] = v
+				continue
+			}
+			for _, memberID := range f.ExportMemberIDs {
+				if rawVerdicts[memberID] == "reproduced" {
+					verdicts[f.ID] = "reproduced"
+					break
+				}
+				if verdicts[f.ID] == "" && rawVerdicts[memberID] != "" {
+					verdicts[f.ID] = rawVerdicts[memberID]
+				}
+			}
+		}
+		setDownload("application/sarif+json; charset=utf-8", "findings-"+stamp+".sarif")
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(buildSARIF(fs, assets, verdicts, BuildVersion, now))
 	default:
 		writeErr(w, 400, "bad format: "+format)
 	}
