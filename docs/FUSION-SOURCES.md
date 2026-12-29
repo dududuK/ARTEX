@@ -29,6 +29,11 @@ Ground rules for fusion:
 | Decepticon | ~28.5k | Apache-2.0 | Autonomous red-team agent framework | Surveyed; candidate for later methodology review. |
 | RedAmon | ~4k | MIT | AI red-team / attack-surface automation | Surveyed; nothing ported yet. |
 | Nebula | ~1.2k | BSD-2-Clause | LLM-assisted pentest CLI | Surveyed; nothing ported yet. |
+| [elementalsouls/Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) | ~41k | MIT (code) / CC BY 4.0 (content) | 88 Claude Code skills, hunt-* per vulnerability class | **Fused (batch 2):** 12 selected skills distilled (below). |
+| [xalgorix/xalgorix](https://github.com/xalgorix/xalgorix) | ~1.8k | Apache-2.0 | Go agent, 330 skills in 17 categories, independent verifier re-exploits findings | Surveyed 2026-12-29; verifier design + skill categories pending evaluation. |
+| [openhackai/OpenHack](https://github.com/openhackai/OpenHack) | ~6.5k | AGPL-3.0 | TypeScript harness; second agent reproduces each finding, proof script executed | Design borrowing only: verifier + proof-script pattern. Self-reported benchmark vs ARTEX/Strix is not reproducible (scoring harness unpublished) — figures discounted. |
+| [1clawAI/redclaw](https://github.com/1clawAI/redclaw) | ~23 | AGPL-3.0 | Rust, Ed25519-signed scope enforced at planner / tool gate / egress / target gate; agent red-team suite | Design note only (signed scope); too new/small to port. |
+| [aels/redcat](https://github.com/aels/redcat) | ~419 | NOASSERTION | Hypothesis-driven harness, 1,687 skills aggregated from 112 upstream repos | **Not ported:** license unclear and aggregated provenance uncontrolled; methodology noted only. |
 
 ## What was fused in batch 1
 
@@ -119,6 +124,37 @@ No PentAGI code or prompt text is ported; its template system and agent
 graph differ enough that borrowing the roles is cleaner than adapting
 the implementation. Memorist/pgvector remains design borrowing only.
 
+## What was fused in batch 2
+
+### Claude-BugHunter → `skills/hunt-*` + hygiene/triage (CC BY 4.0 → AGPL-3.0)
+
+Twelve of its 88 skills, distilled and rewritten for ARTEX tools
+(attribution in each file; Claude Code and bug-bounty-platform workflow
+removed):
+
+- Hunting methodology per class: `hunt-idor`, `hunt-jwt-crypto`,
+  `hunt-oauth`, `hunt-race-condition`, `hunt-http-smuggling`,
+  `hunt-graphql`, `hunt-ssti`, `hunt-xxe`, `hunt-file-upload`,
+  `hunt-business-logic`. These cover the black-box hunting surface;
+  batch 1's `whitebox-exploit-*` skills cover white-box proof. Both
+  share the same standard: no exploit, no report.
+- `evidence-hygiene` (evidence quality: redaction, minimality,
+  freshness, cleanup) and `triage-validation` (pre-report verdict:
+  true/false positive, duplicate, impact) complement the existing
+  `finding-evidence` skill, which owns binding evidence to findings.
+
+### Noted for later evaluation
+
+- **Xalgorix / OpenHack verifier pattern:** an independent verifier
+  re-exploits every finding before it is reported (OpenHack also
+  executes a proof script). Three projects converging on independent
+  re-verification is a real signal; ARTEX's retester is the natural
+  landing spot if this is adopted.
+- **RedClaw signed scope:** Ed25519-signed authorization enforced at
+  four points. Recorded as a design reference for scope hardening.
+- **RedCat:** not ported — NOASSERTION license over content aggregated
+  from 112 repos is uncontrolled provenance.
+
 ## License compatibility summary
 
 | Source license | Into AGPL-3.0 ARTEX | Obligation |
@@ -127,6 +163,8 @@ the implementation. Memorist/pgvector remains design borrowing only.
 | Apache-2.0 (Strix, Decepticon) | Yes | Keep copyright/license notices; patent grant noted. |
 | MIT (PentAGI, HexStrike, PentestGPT, RedAmon) | Yes | Keep copyright/license notice. |
 | BSD-2-Clause (Nebula) | Yes | Keep copyright/license notice. |
+| CC BY 4.0 content (Claude-BugHunter) | Yes | Attribution in each adapted file; indicate changes. |
+| NOASSERTION / aggregated (RedCat) | **No** | Survey only; provenance uncontrolled. |
 
 Anything copyleft-incompatible, unlicensed, or of unclear provenance is
 survey-only: read for ideas, never adapted into the tree.

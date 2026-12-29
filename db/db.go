@@ -389,6 +389,23 @@ var builtinSkillVisibility = map[string][]string{
 	"whitebox-exploit-xss":       {"pentest", "worker"},
 	"whitebox-exploit-misc":      {"pentest", "worker"},
 	"owasp-top10-coverage":       {"pentest", "worker", "planner"},
+	// Fusion batch 2 (see docs/FUSION-SOURCES.md): hunt-* distilled from
+	// elementalsouls/Claude-BugHunter (content CC BY 4.0) — black-box
+	// hunting methodology per vulnerability class for pentest/worker.
+	// evidence-hygiene / triage-validation sit with finding-evidence:
+	// planner and mainagent also see them (report triage decisions).
+	"hunt-idor":           {"pentest", "worker"},
+	"hunt-jwt-crypto":     {"pentest", "worker"},
+	"hunt-oauth":          {"pentest", "worker"},
+	"hunt-race-condition": {"pentest", "worker"},
+	"hunt-http-smuggling": {"pentest", "worker"},
+	"hunt-graphql":        {"pentest", "worker"},
+	"hunt-ssti":           {"pentest", "worker"},
+	"hunt-xxe":            {"pentest", "worker"},
+	"hunt-file-upload":    {"pentest", "worker"},
+	"hunt-business-logic": {"pentest", "worker"},
+	"evidence-hygiene":    {"pentest", "worker", "planner", "mainagent"},
+	"triage-validation":   {"pentest", "worker", "planner", "mainagent"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
