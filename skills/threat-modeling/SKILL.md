@@ -90,12 +90,38 @@ what changed and the evidence — a traffic ID, a fact node, a verified
 finding. Cap is 40 per model; hitting it means the baseline is stale
 enough to re-derive with `replace=true`.
 
+## Closing review (mandatory)
+
+Before the planner declares the task complete or writes the final
+report — every time, after workers have stopped — `get_threat_model`
+each target and read the body **and its amendments** against what the
+task actually established. The saved body is what people read after the
+task; amendments left outside it are not shown to them.
+
+- If any amendment exists, or the body is wrong, incomplete, or still
+  calls something "inferred" that testing confirmed or disproved,
+  rewrite the affected sections and `set_threat_model(replace=true)`
+  with the full corrected document (this clears the amendments — make
+  sure what they said survives in the new body).
+- If the body already matches what was established, leave it as is.
+- An amendment saying a boundary you called trusted is
+  attacker-reachable is a finding about the model, not a footnote:
+  fold it in and check whether findings graded against the old
+  boundary need re-grading.
+
+Target identity: web targets key by origin, repositories by their
+remote — a checkout path (any subdirectory), `git@host:org/repo.git`,
+`ssh://…` and `https://host/org/repo` spellings all resolve to one
+model, and spellings snap onto the task's declared targets
+(`task_scope`). With exactly one declared target, `target` may be
+omitted on all three tools.
+
 ## Division of labor
 
 - This skill owns the shared baseline. `severity-calibration` owns
   grading a specific finding against it; `counterevidence` owns
   trying to kill a finding before reporting, using the boundaries
   named here; `triage-validation` owns report-or-drop.
-- The model is task-scoped and target-keyed (normalized
-  `scheme://host:port` or path): a new task against the same host
-  derives its own baseline rather than inheriting stale assumptions.
+- The model is task-scoped and target-keyed (normalized origin or
+  repository identity): a new task against the same host derives its
+  own baseline rather than inheriting stale assumptions.

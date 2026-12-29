@@ -144,6 +144,13 @@ Bound to planner/worker/mainagent by default via the tool catalog;
 assembly injects the baseline guidance only when the agent holds the
 tools. The `threat-modeling` skill teaches section content and the
 division of labor with severity-calibration / counterevidence.
+Parity follow-up: git repository identity (checkout path, subdirectories
+and every clone spelling — scp/ssh/https, `.git` suffix — converge on
+one key), snapping agent spellings onto the task's declared targets
+(`task_scope` manual/agent rows; empty target defaults to a sole
+declared target, errors listing several), amendments reading note on
+get, and the mandatory closing review (fold amendments into the body
+via `replace=true` before finishing) in both guidance and skill.
 
 ## Documented, not bundled: HexStrike as an external MCP
 
