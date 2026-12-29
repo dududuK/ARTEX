@@ -115,6 +115,11 @@ type ToolSet struct {
 	// the planner having to spot it folded into the graph overview. Wired for the main
 	// agent + cross-task orchestration; nil elsewhere → falls back to the bare notify.
 	notifyHint func(texts []string)
+	// verifyProxy/verifyCACert route verify_* confirmation requests through
+	// the worker's recording proxy (context URL + CA), wired by
+	// worker.execute via SetVerifyProxy. Empty = direct via netguard.
+	verifyProxy  string
+	verifyCACert string
 }
 
 // SetNotifyGoal wires the goal-add trigger callback (see ToolSet.notifyGoal). Set only

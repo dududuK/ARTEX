@@ -11,6 +11,17 @@ description: Independently verify a reported finding before it counts as confirm
 
 在 ARTEX 里：手动复核走漏洞详情的复测（retester 独立会话）；开启 `finding_auto_verify` 后每条新 finding 自动启动复核。复核结论出来前，finding 一律标注「未复核」，不得当已确认计数。
 
+## 确定性 verify_* 工具（信号 → 确认 → 上报）
+
+五类漏洞有确定性确认工具，worker 在**先有信号**（报错、反射、可疑入口）后调用，顺序固定：
+
+1. 信号出现 → 调对应 `verify_*`（`verify_sqli` / `verify_ssti` / `verify_path_traversal` / `verify_xxe` / `verify_authbypass`），传入口 url+param、登录态 headers/cookies。
+2. verdict=confirmed → 才 `report_finding`，evidence 引用工具的请求序列与标记，流量用 `traffic_search` + `bind_finding_traffic` 绑定。
+3. verdict=not_confirmed → `record_fact` 记否定结论，不上报；换入口/换方法须有新信号。
+4. verdict=inconclusive → 先排除环境问题（可达性、登录态、baseline 本身异常），不要按 confirmed 上报。
+
+工具是标记级证明（baseline/control/probe 对照、每工具 ≤6 请求、走记录代理），不是扫描器：不要拿它枚举入口或参数。csrf/xss/oob/timing 没有确定性工具，按下面的人工复核流程走。
+
 ## 分工
 
 - `whitebox-exploit-*`：上报者如何证明（proof level、上报门槛）。

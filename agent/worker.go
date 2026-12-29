@@ -463,6 +463,9 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	if w.proxyCACert != "" && proxyAddr != "" {
 		webFetchProxy = traffic.FormatProxyContextURL(proxyAddr, srcID)
 	}
+	// verify_* 确认工具与 WebFetch 同路：走记录代理（带 source identity）
+	// 留痕，CA 信任同 Bash/WebFetch。proxy 空时工具内走 netguard 直连。
+	tsx.SetVerifyProxy(webFetchProxy, w.proxyCACert)
 	bashEnv := proxyEnv(webFetchProxy, w.proxyCACert)
 	if sandboxActive {
 		if proxyAddr != "" && sbMgr.Config().ProxyURL != "" {

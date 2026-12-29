@@ -140,10 +140,17 @@ func (i *Interceptor) SetReviewer(r Reviewer) {
 
 // defaultEnabledTools is the hard-coded set of tools that enter the intercept
 // rule system when no intercept_enabled_tools setting has been saved.
+// NOTE: deployments that already saved an intercept_enabled_tools setting
+// keep their saved list — the verify_* tools must be added there manually
+// for intercept rules/approval to cover them.
 var defaultEnabledTools = []string{
 	"Bash", "WebFetch", "web_search",
 	"shell_open", "shell_send",
 	"Write", "Edit", "MultiEdit",
+	// Deterministic confirmation tools send real probe requests; they
+	// belong under the same rule/approval coverage as Bash/WebFetch.
+	"verify_sqli", "verify_ssti", "verify_path_traversal",
+	"verify_xxe", "verify_authbypass",
 }
 
 // New creates an Interceptor backed by d. The rule cache is lazy-loaded on

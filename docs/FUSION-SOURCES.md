@@ -30,7 +30,7 @@ Ground rules for fusion:
 | RedAmon | ~4k | MIT | AI red-team / attack-surface automation | Surveyed; nothing ported yet. |
 | Nebula | ~1.2k | BSD-2-Clause | LLM-assisted pentest CLI | Surveyed; nothing ported yet. |
 | [elementalsouls/Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) | ~41k | MIT (code) / CC BY 4.0 (content) | 88 Claude Code skills, hunt-* per vulnerability class | **Fused (batch 2):** 12 selected skills distilled (below). |
-| [xalgorix/xalgorix](https://github.com/xalgorix/xalgorix) | ~1.8k | Apache-2.0 | Go agent, 330 skills in 17 categories, independent verifier re-exploits findings | **Verifier landed:** auto-verify switch + `skills/finding-verification` (below); deterministic verify_* tools not ported, listed as follow-up. Skill categories still pending. |
+| [xalgorix/xalgorix](https://github.com/xalgorix/xalgorix) | ~1.8k | Apache-2.0 | Go agent, 330 skills in 17 categories, independent verifier re-exploits findings | **Verifier landed:** auto-verify switch + `skills/finding-verification` + 5 deterministic verify_* tools (below). Skill categories still pending. |
 | [openhackai/OpenHack](https://github.com/openhackai/OpenHack) | ~6.5k | AGPL-3.0 | TypeScript harness; second agent reproduces each finding, proof script executed | **Verifier landed** (independent reproduction + three-state verdict, below); proof-script execution not ported. Self-reported benchmark vs ARTEX/Strix is not reproducible (scoring harness unpublished) — figures discounted. |
 | [1clawAI/redclaw](https://github.com/1clawAI/redclaw) | ~23 | AGPL-3.0 | Rust, Ed25519-signed scope enforced at planner / tool gate / egress / target gate; agent red-team suite | Design note only (signed scope); too new/small to port. |
 | [aels/redcat](https://github.com/aels/redcat) | ~419 | NOASSERTION | Hypothesis-driven harness, 1,687 skills aggregated from 112 upstream repos | **Not ported:** license unclear and aggregated provenance uncontrolled; methodology noted only. |
@@ -151,9 +151,18 @@ removed):
   Now: `finding_auto_verify` setting (default off) auto-launches a retest
   session on every `report_finding`, `skills/finding-verification` carries
   the control/probe + proof-definition methodology, and planner/reporter
-  guidance requires labelling unverified findings 未复核. Not ported:
-  Xalgorix's deterministic `verify_*` tools and OpenHack's proof-script
-  execution — listed as follow-up if LLM retests prove too soft.
+  guidance requires labelling unverified findings 未复核. OpenHack's
+  proof-script execution not ported.
+- **Deterministic verify_* tools — landed:** five marker-level
+  confirmation tools in `agent/verify_tools.go` (`verify_sqli`,
+  `verify_ssti`, `verify_path_traversal`, `verify_xxe`,
+  `verify_authbypass`), distilled from Xalgorix's verifier design:
+  bounded baseline/control/probe sequences (≤6 requests), verdict
+  confirmed / not_confirmed / inconclusive, requests traverse the
+  recording proxy (netguard direct fallback), covered by intercept
+  defaults. Not implemented, by design: `verify_csrf` (state-changing),
+  `verify_xss` (needs a browser to prove execution), `verify_oob`
+  (callback infrastructure), `verify_timing` (jitter-prone).
 - **RedClaw signed scope:** Ed25519-signed authorization enforced at
   four points. Recorded as a design reference for scope hardening.
 - **RedCat:** not ported — NOASSERTION license over content aggregated
@@ -164,7 +173,7 @@ removed):
 | Source license | Into AGPL-3.0 ARTEX | Obligation |
 |---|---|---|
 | AGPL-3.0 (Shannon) | Yes | Same license; keep attribution + source availability. |
-| Apache-2.0 (Strix, Decepticon) | Yes | Keep copyright/license notices; patent grant noted. |
+| Apache-2.0 (Strix, Decepticon, Xalgorix) | Yes | Keep copyright/license notices; patent grant noted. |
 | MIT (PentAGI, HexStrike, PentestGPT, RedAmon) | Yes | Keep copyright/license notice. |
 | BSD-2-Clause (Nebula) | Yes | Keep copyright/license notice. |
 | CC BY 4.0 content (Claude-BugHunter) | Yes | Attribution in each adapted file; indicate changes. |
