@@ -1729,3 +1729,21 @@ CREATE TABLE IF NOT EXISTS mcp_audit_log (
     duration_ms BIGINT NOT NULL DEFAULT 0,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- 任务级共享威胁模型（Strix threat_model 设计）：一个 agent 立基线
+-- （攻击者/信任边界/攻击面/定级口径），同任务其他 agent 读同一份，
+-- 修正走 amendments 追加。按 (task_id, target_key) 唯一，target_key
+-- 是归一化目标身份（scheme://host:port 或规范化路径）。
+CREATE TABLE IF NOT EXISTS task_threat_models (
+    id          BIGSERIAL PRIMARY KEY,
+    task_id     BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    target_key  TEXT NOT NULL,
+    target      TEXT NOT NULL DEFAULT '',
+    content     TEXT NOT NULL,
+    amendments  JSONB NOT NULL DEFAULT '[]',
+    author      TEXT NOT NULL DEFAULT '',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (task_id, target_key)
+);
+CREATE INDEX IF NOT EXISTS idx_task_threat_models_task ON task_threat_models(task_id, id);

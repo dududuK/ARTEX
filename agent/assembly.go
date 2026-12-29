@@ -20,11 +20,12 @@ type DeferredInfo struct {
 	IntelligenceGuidance string
 	CaseGuidance         string // independent of optional traffic binding
 
-	FindingGuidance string            // derived from the final permitted tools, including DB overrides
-	Deferred        []string          // all MCP tool names (schema withheld)
-	GlobalNames     []string          // MCP names to list in the system-prompt block
-	Unlock          *actool.UnlockSet // shared call-gate; nil when no MCP tools
-	UnlockSkill     func(skillName string)
+	FindingGuidance     string            // derived from the final permitted tools, including DB overrides
+	ThreatModelGuidance string            // shared threat-model baseline rule, only when the agent holds the tools
+	Deferred            []string          // all MCP tool names (schema withheld)
+	GlobalNames         []string          // MCP names to list in the system-prompt block
+	Unlock              *actool.UnlockSet // shared call-gate; nil when no MCP tools
+	UnlockSkill         func(skillName string)
 }
 
 // ToolAugment, if set, returns the EXTRA tools an agent should see beyond its
@@ -70,6 +71,7 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 	out, def.FindingGuidance = findingWorkflowTools(agentKey, out)
 	out, def.CaseGuidance = findingCaseWorkflow(agentKey, out)
 	out, def.IntelligenceGuidance = intelligenceWorkflow(ctx, out)
+	def.ThreatModelGuidance = threatModelGuidanceFor(agentKey, out)
 	if agentKey == "reporter" && isFindingCaseReview(ctx) {
 		def.FindingGuidance = ""
 		def.CaseGuidance += historicalFindingReviewGuidance

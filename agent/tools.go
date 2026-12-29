@@ -2130,5 +2130,7 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		t.addTaskScope(),
 		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。
 		t.listUntestedAssets(),
+		// 共享威胁模型：planner 立基线、读基线、追加修正。
+		t.setThreatModel(), t.getThreatModel(), t.amendThreatModel(),
 	}
 }

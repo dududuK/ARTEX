@@ -668,6 +668,8 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// 先有信号再确认，不是扫描器。见 agent/verify_tools.go。
 		t.verifySQLi(), t.verifySSTI(), t.verifyPathTraversal(),
 		t.verifyXXE(), t.verifyAuthBypass(),
+		// 共享威胁模型：worker 开工先读基线对齐，发现新边界追加修正。
+		t.setThreatModel(), t.getThreatModel(), t.amendThreatModel(),
 		// 以下工具仍【不给】worker，只留给 planner/main（读上下文、跨 work 复盘是规划职责，
 		// worker 只做单条意图的执行与写回）：list_facts / list_companies / list_worker_traces。
 	}
@@ -691,6 +693,8 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		t.addTaskScope(),
 		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。
 		t.listUntestedAssets(),
+		// 共享威胁模型：人/主 agent 可查看与修正基线。
+		t.setThreatModel(), t.getThreatModel(), t.amendThreatModel(),
 	}
 }
 

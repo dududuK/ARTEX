@@ -430,6 +430,9 @@ var builtinSkillVisibility = map[string][]string{
 	"tech-firebase":           {"pentest", "worker"},
 	"tech-supabase":           {"pentest", "worker"},
 	"tech-grafana-prometheus": {"pentest", "worker"},
+	// Strix threat_model: shared per-target baseline; planner sets it,
+	// workers read/amend it, mainagent reviews it with the operator.
+	"threat-modeling": {"pentest", "worker", "planner", "mainagent"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
