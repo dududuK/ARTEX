@@ -23,7 +23,7 @@ Ground rules for fusion:
 |---|---|---|---|---|
 | [usestrix/strix](https://github.com/usestrix/strix) | ~83k | Apache-2.0 | Python, autonomous agents + Docker sandbox, consumer skills | **Fused (batch 1):** OWASP coverage skill. More skills are candidates. |
 | [KeygraphHQ/shannon](https://github.com/KeygraphHQ/shannon) | ~55k | AGPL-3.0 | TypeScript, white-box pipeline: recon → vuln analysis → per-class exploit agents → report | **Fused (batch 1):** six proof-based exploit-verification skills. |
-| [vxcontrol/pentagi](https://github.com/vxcontrol/pentagi) | ~37k | MIT | Go multi-agent (primary/coder/pentester/reflector/memorist…), pgvector long-term memory | **Design borrowing only** (see below); no code ported. |
+| [vxcontrol/pentagi](https://github.com/vxcontrol/pentagi) | ~37k | MIT | Go multi-agent (primary/coder/pentester/reflector/memorist…), pgvector long-term memory | **Reflector landed** as write-back correction (`agent/reflector.go`); memorist/pgvector design borrowing only (see below); no code ported. |
 | [0x4m4/hexstrike-ai](https://github.com/0x4m4/hexstrike-ai) | ~17k | MIT | Python MCP bridge exposing 100+ security tools to an LLM client | **Documented as optional external MCP** (below); not bundled, not enabled by default. |
 | PentestGPT | ~17k | MIT | Python, interactive pentest assistant / benchmark harness | Surveyed; interaction model noted, nothing ported yet. |
 | Decepticon | ~28.5k | Apache-2.0 | Autonomous red-team agent framework | Surveyed; candidate for later methodology review. |
@@ -93,16 +93,22 @@ Risks and required posture:
   proof and traffic binding.
 - MIT license permits this use; the risk is operational, not legal.
 
-## Design borrowing only: PentAGI
+## PentAGI: reflector landed, memorist still design-only
 
-PentAGI (Go, MIT) is architecturally the closest cousin. Two ideas are
-worth borrowing as *design*, not code:
+PentAGI (Go, MIT) is architecturally the closest cousin. Its roles are
+borrowed as *design*, not code:
 
-- **Reflector role** — a dedicated agent that critiques the primary
-  agent's plan/results and forces re-planning on failure, instead of
-  the executor grading its own work. ARTEX analogue: a review pass over
-  worker verdicts (especially UNPROVEN/blocked classifications) before
-  they reach the report.
+- **Reflector — landed** (`agent/reflector.go`). PentAGI's reflector is a
+  tool-call corrector: when an agent answers in plain text instead of
+  structured tool calls, it drags the agent back. ARTEX already re-ran
+  thinking-only idle turns, but a worker finishing normally with zero
+  write-backs still had its intent marked done and its text conclusion
+  lost. Now such a run gets up to 2 correction rounds on the same session
+  (`shouldReflect`/`reflectorPrompt`), forcing a `record_fact` /
+  `insert_assets` / `report_finding` write-back or an explicit negative
+  conclusion. Deliberate difference: the correction is honestly labeled
+  【写回纠偏】 as a system message, never impersonating the operator.
+  Human-message replies are exempt (pure text can be legitimate there).
 - **Memorist + pgvector long-term memory** — a specialist agent owning
   retrieval from a vector store of past engagement knowledge, so
   executors query memory instead of carrying it all in context. ARTEX
@@ -111,7 +117,7 @@ worth borrowing as *design*, not code:
 
 No PentAGI code or prompt text is ported; its template system and agent
 graph differ enough that borrowing the roles is cleaner than adapting
-the implementation.
+the implementation. Memorist/pgvector remains design borrowing only.
 
 ## License compatibility summary
 

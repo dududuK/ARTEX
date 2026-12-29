@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -609,5 +610,15 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// still settles (no external hard-timeout backstop needed). ctx itself carries only
 	// pause / planner kill / shutdown, which the engine distinguishes and re-queues/stops.
 	_, reason, err := captureRunSession(ctx, s, input, emitWrap)
+	// Reflector write-back correction (agent/reflector.go): a normal finish
+	// with zero write-backs means the conclusion exists only as text and
+	// would be lost when the engine marks the intent done. Re-run the same
+	// session with an honestly-labeled correction prompt, bounded by
+	// maxReflectorRounds; any error or reason change stops the loop.
+	for round := 0; err == nil && ctx.Err() == nil && shouldReflect(reason, tsx.Writes(), message, round); round++ {
+		log.Printf("[reflector] intent %d round %d: completed with %d write-backs, sending write-back correction",
+			intent.ID, round+1, tsx.Writes().Total())
+		_, reason, err = captureRunSession(ctx, s, reflectorPrompt(round), emitWrap)
+	}
 	return reason, tsx.Writes(), err
 }
