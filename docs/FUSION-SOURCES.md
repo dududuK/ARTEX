@@ -21,7 +21,7 @@ Ground rules for fusion:
 
 | Project | Stars | License | Stack / shape | Fusion status |
 |---|---|---|---|---|
-| [usestrix/strix](https://github.com/usestrix/strix) | ~83k | Apache-2.0 | Python, autonomous agents + Docker sandbox, consumer skills | **Fused (batch 1):** OWASP coverage skill. More skills are candidates. |
+| [usestrix/strix](https://github.com/usestrix/strix) | ~83k | Apache-2.0 | Python, autonomous agents + Docker sandbox, consumer skills | **Fused:** OWASP coverage skill (batch 1) + analysis methodology 4-pack (below). SARIF export, framework/technology skills, threat_model remain candidates. |
 | [KeygraphHQ/shannon](https://github.com/KeygraphHQ/shannon) | ~55k | AGPL-3.0 | TypeScript, white-box pipeline: recon → vuln analysis → per-class exploit agents → report | **Fused (batch 1):** six proof-based exploit-verification skills. |
 | [vxcontrol/pentagi](https://github.com/vxcontrol/pentagi) | ~37k | MIT | Go multi-agent (primary/coder/pentester/reflector/memorist…), pgvector long-term memory | **Reflector landed** as write-back correction (`agent/reflector.go`); memorist/pgvector design borrowing only (see below); no code ported. |
 | [0x4m4/hexstrike-ai](https://github.com/0x4m4/hexstrike-ai) | ~17k | MIT | Python MCP bridge exposing 100+ security tools to an LLM client | **Documented as optional external MCP** (below); not bundled, not enabled by default. |
@@ -61,6 +61,33 @@ alerting). Rewritten as a planner/worker checklist with ARTEX skill
 routing; all Strix product commands removed. Apache-2.0 attribution is
 in the skill header; note Apache-2.0 patent grant terms travel with the
 adapted material.
+
+### Strix analysis → `skills/{counterevidence,severity-calibration,fix-verification,source-aware-discovery}` (Apache-2.0 → AGPL-3.0)
+
+Strix grew to ~79 internal skills; its four analysis-methodology skills
+fill gaps ARTEX's verifier stack did not cover, distilled and rewritten
+around ARTEX tools (record_fact / report_finding / bind_finding_traffic,
+verify_* tools, finding_auto_verify, retester three-state verdict):
+
+- **counterevidence** — refutation pass before filing; three closure
+  states (confirmed / ruled out by named control / open proof gap
+  recorded as a fact, never silently dropped).
+- **severity-calibration** — grade anchors for report_finding's
+  severity field across impact scope, reachability, preconditions, and
+  data sensitivity; downgrade-don't-delete; high/critical checklist.
+- **fix-verification** — after-the-fix judgment: original-PoC replay,
+  benign control, bounded bypass variants, sibling/regression surface,
+  reproduced/fixed/inconclusive standard; plus gates for proposing a
+  concrete patch in a report.
+- **source-aware-discovery** — white-box enumeration order
+  (entrypoints → root controls → sinks), instance discipline, and
+  per-family sweeps; owns ordering, not per-class proof.
+
+Not ported from Strix: vulnerability-class skills (overlap hunt-* /
+whitebox-exploit-*), tooling skills (already covered), finding dedupe
+(ARTEX finding_cases is finer), telemetry. Later candidates: SARIF
+report export, framework/technology skills (springboot/django/nextjs/
+auth0/firebase/supabase), threat_model step for the planner.
 
 ## Documented, not bundled: HexStrike as an external MCP
 

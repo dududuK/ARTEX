@@ -409,6 +409,15 @@ var builtinSkillVisibility = map[string][]string{
 	// Xalgorix/OpenHack verifier pattern: independent finding re-verification
 	// methodology; planner sees it to label unverified findings as such.
 	"finding-verification": {"pentest", "worker", "planner"},
+	// Strix analysis methodology (see docs/FUSION-SOURCES.md):
+	// counterevidence / severity-calibration sit with triage-validation
+	// (planner and mainagent also see them for report decisions);
+	// fix-verification serves the retester flow; source-aware-discovery
+	// orders white-box enumeration for planner/worker.
+	"counterevidence":        {"pentest", "worker", "planner", "mainagent"},
+	"severity-calibration":   {"pentest", "worker", "planner", "mainagent"},
+	"fix-verification":       {"pentest", "worker", "planner"},
+	"source-aware-discovery": {"pentest", "worker", "planner"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
